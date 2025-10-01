@@ -14,6 +14,10 @@ export const getYoutubeVideoId = (url: string): string | null => {
     if (urlObj.hostname.includes("youtube.com") && urlObj.pathname === "/watch") {
       return urlObj.searchParams.get("v");
     }
+    // Handle short URLs
+    if (urlObj.hostname.includes("youtube.com") && urlObj.pathname.startsWith("/shorts/")) {
+      return urlObj.pathname.split('/shorts/')[1];
+    }
     return null;
   } catch (error) {
     return null;
@@ -34,6 +38,5 @@ export const getPlaceholderImage = (videoId: string | null): string => {
     if (!videoId) {
         return `https://picsum.photos/seed/tubeshelf-default/480/270`;
     }
-    const seed = simpleHash(videoId);
-    return `https://picsum.photos/seed/${seed}/480/270`;
+    return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
 }
