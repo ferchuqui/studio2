@@ -13,10 +13,4 @@ export const initialVideos: Video[] = [
     url: 'https://www.youtube.com/watch?v=KjY94sAKLlw',
     tags: ['nextjs', 'tutorial', 'full course'],
   },
-  {
-    id: '5',
-    title: 'CSS Grid Crash Course 2022',
-    url: 'https://www.youtube.com/watch?v=0xMQfn_F2m4',
-    tags: ['css', 'grid', 'web design'],
-  },
 ];
