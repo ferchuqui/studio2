@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Loader2, Sparkles } from 'lucide-react';
+import { Plus, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -28,7 +28,6 @@ import { useToast } from '@/hooks/use-toast';
 import type { Video } from '@/lib/types';
 import { useState } from "react";
 import { getYoutubeVideoId } from "@/lib/utils";
-import { suggestTags } from "@/ai/flows/tag-video-flow";
 
 const formSchema = z.object({
   title: z.string().optional(),
@@ -46,10 +45,10 @@ interface AddVideoDialogProps {
   onVideoAdded: (video: Video) => void;
 }
 
-async function getYouTubeVideoMeta(videoUrl: string): Promise<{ title: string; description: string }> {
+async function getYouTubeVideoTitle(videoUrl: string): Promise<string> {
   try {
     const videoId = getYoutubeVideoId(videoUrl);
-    if (!videoId) return { title: '', description: '' };
+    if (!videoId) return "";
     
     // We use a CORS proxy to fetch the YouTube page data client-side.
     const response = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`);
@@ -58,28 +57,21 @@ async function getYouTubeVideoMeta(videoUrl: string): Promise<{ title: string; d
     const titleMatch = text.match(/<title>(.*?)<\/title>/);
     let title = titleMatch ? titleMatch[1].replace(' - YouTube', '') : 'Untitled';
 
-    const descriptionMatch = text.match(/<meta name="description" content="(.*?)">/);
-    let description = descriptionMatch ? descriptionMatch[1] : '';
-
     // Some titles have encoded characters
     const tempElement = document.createElement('div');
     tempElement.innerHTML = title;
     title = tempElement.innerText;
-    
-    tempElement.innerHTML = description;
-    description = tempElement.innerText;
 
-    return { title, description };
+    return title;
   } catch (error) {
-    console.error("Error fetching YouTube meta:", error);
-    return { title: "", description: "" };
+    console.error("Error fetching YouTube title:", error);
+    return "";
   }
 }
 
 export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuggesting, setIsSuggesting] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<AddVideoFormValues>({
@@ -91,80 +83,19 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
     },
   });
 
-  const handleSuggestTags = async () => {
-    const url = form.getValues("url");
-    if (!url) {
-      toast({
-        title: "URL requerida",
-        description: "Por favor, introduce primero una URL de YouTube.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsSuggesting(true);
-    try {
-      let title = form.getValues("title");
-      let description = '';
-
-      if (!title) {
-        const meta = await getYouTubeVideoMeta(url);
-        title = meta.title;
-        description = meta.description;
-        form.setValue("title", title, { shouldValidate: true });
-      } else if (!description) {
-         const meta = await getYouTubeVideoMeta(url);
-         description = meta.description;
-      }
-      
-      if (!title) {
-        toast({
-          title: "No se pudo obtener el título",
-          description: "No pudimos obtener el título del video para sugerir etiquetas.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      const { tags } = await suggestTags({ videoTitle: title, videoDescription: description });
-      form.setValue("tags", tags.join(", "), { shouldValidate: true });
-
-    } catch (error) {
-      console.error("Error suggesting tags:", error);
-      toast({
-        title: "Error al sugerir etiquetas",
-        description: "Hubo un problema al generar las etiquetas. Por favor, inténtalo de nuevo.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSuggesting(false);
-    }
-  };
-
-
   async function onSubmit(values: AddVideoFormValues) {
     setIsSubmitting(true);
-
-    let videoTitle = values.title;
-    let videoTags = values.tags ? values.tags.split(',').map(tag => tag.trim()).filter(tag => tag) : [];
-    
     try {
-      const meta = await getYouTubeVideoMeta(values.url);
-
+      let videoTitle = values.title;
       if (!videoTitle) {
-        videoTitle = meta.title || "Untitled";
+        videoTitle = await getYouTubeVideoTitle(values.url);
       }
-
-      if (videoTags.length === 0) {
-        const { tags } = await suggestTags({ videoTitle, videoDescription: meta.description });
-        videoTags = tags;
-      }
-
+      
       const newVideo: Video = {
         id: crypto.randomUUID(),
-        title: videoTitle,
+        title: videoTitle || "Untitled",
         url: values.url,
-        tags: videoTags,
+        tags: values.tags ? values.tags.split(',').map(tag => tag.trim()).filter(tag => tag) : [],
       };
       onVideoAdded(newVideo);
       
@@ -245,24 +176,12 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
               name="tags"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Tags</FormLabel>
-                   <div className="flex gap-2">
-                    <FormControl>
-                      <Input placeholder="design, inspiration, tech" {...field} />
-                    </FormControl>
-                    <Button 
-                      type="button" 
-                      variant="outline"
-                      size="icon"
-                      onClick={handleSuggestTags}
-                      disabled={isSuggesting}
-                      title="Suggest tags with AI"
-                    >
-                      {isSuggesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                    </Button>
-                  </div>
+                  <FormLabel>Tags (optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="design, inspiration, tech" {...field} />
+                  </FormControl>
                   <FormDescription>
-                    Separate tags with commas, or use AI to suggest them.
+                    Separate tags with commas.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
