@@ -19,10 +19,4 @@ export const initialVideos: Video[] = [
     url: 'https://www.youtube.com/watch?v=0xMQfn_F2m4',
     tags: ['css', 'grid', 'web design'],
   },
-  {
-    id: '6',
-    title: 'Tailwind CSS Full Course for Beginners',
-    url: 'https://www.youtube.com/watch?v=lCxcTsOHrjo',
-    tags: ['tailwind', 'css', 'utility-first'],
-  }
 ];
