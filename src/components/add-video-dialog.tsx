@@ -27,7 +27,6 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import type { Video } from '@/lib/types';
 import { useState } from "react";
-import { getYoutubeVideoId } from "@/lib/utils";
 
 const formSchema = z.object({
   title: z.string().optional(),
@@ -47,22 +46,12 @@ interface AddVideoDialogProps {
 
 async function getYouTubeVideoTitle(videoUrl: string): Promise<string> {
   try {
-    const videoId = getYoutubeVideoId(videoUrl);
-    if (!videoId) return "";
-    
-    // We use a CORS proxy to fetch the YouTube page data client-side.
-    const response = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`);
-    const text = await response.text();
-    
-    const titleMatch = text.match(/<title>(.*?)<\/title>/);
-    let title = titleMatch ? titleMatch[1].replace(' - YouTube', '') : 'Untitled';
-
-    // Some titles have encoded characters
-    const tempElement = document.createElement('div');
-    tempElement.innerHTML = title;
-    title = tempElement.innerText;
-
-    return title;
+    const response = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(videoUrl)}`);
+    if (!response.ok) {
+        return "";
+    }
+    const data = await response.json();
+    return data.title || "";
   } catch (error) {
     console.error("Error fetching YouTube title:", error);
     return "";
