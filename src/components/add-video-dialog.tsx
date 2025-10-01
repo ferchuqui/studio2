@@ -30,9 +30,7 @@ import { useState } from "react";
 import { getYoutubeVideoId } from "@/lib/utils";
 
 const formSchema = z.object({
-  title: z.string().min(3, {
-    message: "Title must be at least 3 characters long.",
-  }),
+  title: z.string().optional(),
   url: z.string().url().refine((url) => {
     return url.includes("youtube.com") || url.includes("youtu.be");
   }, {
@@ -87,24 +85,22 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
     },
   });
 
-  const handleUrlBlur = async (e: React.FocusEvent<HTMLInputElement>) => {
-    const url = e.target.value;
-    if (form.getValues('title') || !formSchema.shape.url.safeParse(url).success) {
-      return;
-    }
-    
-    const title = await getYouTubeVideoTitle(url);
-    if (title) {
-      form.setValue('title', title, { shouldValidate: true });
-    }
-  };
-
   async function onSubmit(values: AddVideoFormValues) {
     setIsSubmitting(true);
+
+    let videoTitle = values.title;
+    if (!videoTitle) {
+      try {
+        videoTitle = await getYouTubeVideoTitle(values.url);
+      } catch (error) {
+        console.error("Failed to fetch title, using Untitled", error);
+        videoTitle = "Untitled";
+      }
+    }
     
     const newVideo: Video = {
       id: crypto.randomUUID(),
-      title: values.title,
+      title: videoTitle || 'Untitled',
       url: values.url,
       tags: values.tags ? values.tags.split(',').map(tag => tag.trim()).filter(tag => tag) : [],
     };
@@ -151,7 +147,6 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
                     <Input 
                       placeholder="https://www.youtube.com/watch?v=..." 
                       {...field}
-                      onBlur={handleUrlBlur}
                     />
                   </FormControl>
                   <FormMessage />
@@ -163,10 +158,13 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
               name="title"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Title</FormLabel>
+                  <FormLabel>Title (optional)</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. My Favorite Design Talk" {...field} />
                   </FormControl>
+                  <FormDescription>
+                    Leave blank to fetch automatically.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
