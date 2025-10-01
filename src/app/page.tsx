@@ -6,13 +6,23 @@ import type { Video } from '@/lib/types';
 import { Header } from '@/components/header';
 import { VideoCard } from '@/components/video-card';
 import { Frown } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 export default function Home() {
   const [videos, setVideos] = useState<Video[]>(initialVideos);
   const [searchTerm, setSearchTerm] = useState('');
+  const { toast } = useToast();
 
   const handleAddVideo = (newVideo: Video) => {
     setVideos(prevVideos => [newVideo, ...prevVideos]);
+  };
+
+  const handleDeleteVideo = (videoId: string) => {
+    setVideos(prevVideos => prevVideos.filter(video => video.id !== videoId));
+    toast({
+      title: "Video eliminado",
+      description: "El video ha sido eliminado de tu colección.",
+    });
   };
 
   const filteredVideos = useMemo(() => {
@@ -31,7 +41,7 @@ export default function Home() {
         {filteredVideos.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredVideos.map((video) => (
-              <VideoCard key={video.id} video={video} />
+              <VideoCard key={video.id} video={video} onDelete={handleDeleteVideo} />
             ))}
           </div>
         ) : (

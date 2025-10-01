@@ -35,8 +35,9 @@ const simpleHash = (str: string): number => {
 };
 
 export const getPlaceholderImage = (videoId: string | null): string => {
-    if (!videoId) {
-        return `https://picsum.photos/seed/tubeshelf-default/480/270`;
+    if (videoId) {
+        return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
     }
-    return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
+    const seed = simpleHash(videoId || 'default');
+    return `https://picsum.photos/seed/${seed}/480/270`;
 }
