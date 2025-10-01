@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import type { Video } from '@/lib/types';
 import { useState } from "react";
+import { getYoutubeVideoId } from "@/lib/utils";
 
 const formSchema = z.object({
   title: z.string().min(3, {
@@ -46,6 +47,32 @@ interface AddVideoDialogProps {
   onVideoAdded: (video: Video) => void;
 }
 
+// NOTE: This is a simplified, client-side only way to get the video title.
+// A more robust solution would use the YouTube Data API on the server.
+async function getYouTubeVideoTitle(videoUrl: string): Promise<string> {
+  try {
+    const videoId = getYoutubeVideoId(videoUrl);
+    if (!videoId) return '';
+    
+    // We use a CORS proxy to fetch the YouTube page data client-side.
+    const response = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`);
+    const text = await response.text();
+    
+    const titleMatch = text.match(/<title>(.*?)<\/title>/);
+    let title = titleMatch ? titleMatch[1].replace(' - YouTube', '') : 'Untitled';
+
+    // Some titles have encoded characters
+    const tempElement = document.createElement('div');
+    tempElement.innerHTML = title;
+    title = tempElement.innerText;
+
+    return title;
+  } catch (error) {
+    console.error("Error fetching YouTube title:", error);
+    return "";
+  }
+}
+
 export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,10 +87,20 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
     },
   });
 
+  const handleUrlBlur = async (e: React.FocusEvent<HTMLInputElement>) => {
+    const url = e.target.value;
+    if (form.getValues('title') || !formSchema.shape.url.safeParse(url).success) {
+      return;
+    }
+    
+    const title = await getYouTubeVideoTitle(url);
+    if (title) {
+      form.setValue('title', title, { shouldValidate: true });
+    }
+  };
+
   async function onSubmit(values: AddVideoFormValues) {
     setIsSubmitting(true);
-    // Simulate network delay for user feedback
-    await new Promise(resolve => setTimeout(resolve, 1000));
     
     const newVideo: Video = {
       id: crypto.randomUUID(),
@@ -84,7 +121,12 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(isOpen) => {
+      if (!isOpen) {
+        form.reset();
+      }
+      setOpen(isOpen);
+    }}>
       <DialogTrigger asChild>
         <Button>
           <Plus className="mr-2 h-4 w-4" /> Add Video
@@ -99,6 +141,23 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+             <FormField
+              control={form.control}
+              name="url"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>YouTube URL</FormLabel>
+                  <FormControl>
+                    <Input 
+                      placeholder="https://www.youtube.com/watch?v=..." 
+                      {...field}
+                      onBlur={handleUrlBlur}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="title"
@@ -107,19 +166,6 @@ export function AddVideoDialog({ onVideoAdded }: AddVideoDialogProps) {
                   <FormLabel>Title</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. My Favorite Design Talk" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="url"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>YouTube URL</FormLabel>
-                  <FormControl>
-                    <Input placeholder="https://www.youtube.com/watch?v=..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
